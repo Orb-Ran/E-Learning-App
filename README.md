@@ -1,17 +1,22 @@
-# e_learning
+# NOVA Learning
 
-A new Flutter project.
+Prototype Flutter mobile-first d’apprentissage, avec des espaces étudiant et
+professeur. L’application est front-end uniquement : les comptes, inscriptions,
+notifications et pièces jointes sont simulés localement et ne sont pas envoyés à
+un serveur.
 
-## Getting Started
+## Structure
 
-This project is a starting point for a Flutter application.
+- `lib/app.dart` : configuration, thème, langue et chaînes de l’application.
+- `lib/auth.dart` : accueil, connexion et création de compte.
+- `lib/student.dart` : navigation, catalogue, progression et profil étudiant.
+- `lib/teacher.dart` : tableau de bord, profil et création de cours.
+- `lib/course.dart` : modèle, catalogue en mémoire et détails d’un cours.
+- `lib/main.dart` : point d’entrée et exports conservés pour les tests.
 
-A few resources to get you started if this is your first Flutter project:
+## Vérification
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter analyze
+flutter test
+```

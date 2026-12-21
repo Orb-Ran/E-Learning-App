@@ -1,11 +1,11 @@
 {
-    "name": "e_learning",
-    "short_name": "e_learning",
+    "name": "NOVA Learning",
+    "short_name": "NOVA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F6F7FB",
+    "theme_color": "#172554",
+    "description": "Apprenez à votre rythme avec des cours pratiques et un suivi de progression personnalisé.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
