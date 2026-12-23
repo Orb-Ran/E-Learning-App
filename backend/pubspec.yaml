@@ -1,0 +1,15 @@
+name: nova_learning_backend
+description: API HTTP Dart sans framework pour NOVA Learning.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  crypto: ^3.0.7
+  cryptography_plus: ^3.0.0
+  mysql_client_plus: ^0.2.0
+
+dev_dependencies:
+  test: ^1.26.3
