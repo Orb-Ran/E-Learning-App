@@ -214,9 +214,7 @@ class ApiClient {
           .send(request)
           .timeout(const Duration(minutes: 5));
       try {
-        await request.sink
-            .addStream(data)
-            .timeout(const Duration(minutes: 5));
+        await request.sink.addStream(data).timeout(const Duration(minutes: 5));
       } finally {
         await request.sink.close();
       }
@@ -224,9 +222,7 @@ class ApiClient {
       final decoded = await _decodeResponse(response);
       return _resourceFromJson(decoded['resource'] as Map<String, dynamic>);
     } on TimeoutException {
-      throw const ApiClientException(
-        'L’envoi du fichier a expiré. Réessayez.',
-      );
+      throw const ApiClientException('L’envoi du fichier a expiré. Réessayez.');
     } on ApiClientException {
       rethrow;
     } catch (error) {
@@ -272,11 +268,10 @@ class ApiClient {
       color: color,
       modules: (json['modules'] as List<dynamic>? ?? const []).cast<String>(),
       resources: resources,
-      completedLessons:
-          (json['completedLessons'] as List<dynamic>? ?? const [])
-              .whereType<num>()
-              .map((index) => index.toInt())
-              .toList(),
+      completedLessons: (json['completedLessons'] as List<dynamic>? ?? const [])
+          .whereType<num>()
+          .map((index) => index.toInt())
+          .toList(),
       progress: (json['progress'] as num?)?.toDouble() ?? 0,
       enrolled: json['enrolled'] as bool? ?? false,
       teacherName: json['teacherName'] as String? ?? '',

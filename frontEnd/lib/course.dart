@@ -15,8 +15,16 @@ class CourseDetailsScreen extends StatelessWidget {
   Future<void> _openCourse(BuildContext context) async {
     final courseId = course.id;
     if (courseId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cours indisponible.')),
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Cours indisponible.')));
+      return;
+    }
+    if (ApiClient.instance.currentUser?.role == 'teacher') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              CourseLearningScreen(course: course, teacherPreview: true),
+        ),
       );
       return;
     }
@@ -99,7 +107,11 @@ class CourseDetailsScreen extends StatelessWidget {
           FilledButton(
             onPressed: () => _openCourse(context),
             child: Text(
-              course.enrolled ? 'Continuer le cours' : 'Commencer ce cours',
+              ApiClient.instance.currentUser?.role == 'teacher'
+                  ? 'Aperçu du cours'
+                  : course.enrolled
+                  ? 'Continuer le cours'
+                  : 'Commencer ce cours',
             ),
           ),
         ],
@@ -109,9 +121,14 @@ class CourseDetailsScreen extends StatelessWidget {
 }
 
 class CourseLearningScreen extends StatefulWidget {
-  const CourseLearningScreen({super.key, required this.course});
+  const CourseLearningScreen({
+    super.key,
+    required this.course,
+    this.teacherPreview = false,
+  });
 
   final AppCourse course;
+  final bool teacherPreview;
 
   @override
   State<CourseLearningScreen> createState() => _CourseLearningScreenState();
@@ -168,20 +185,21 @@ class _CourseLearningScreenState extends State<CourseLearningScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            'Votre apprentissage',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            widget.teacherPreview ? 'Aperçu enseignant' : 'Votre apprentissage',
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
           Text(course.description),
           const SizedBox(height: 20),
-          Text(
-            '${course.progress.round()} % terminé',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: progress, minHeight: 8),
+          if (!widget.teacherPreview) ...[
+            Text(
+              '${course.progress.round()} % terminé',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: progress, minHeight: 8),
+          ],
           const SizedBox(height: 22),
           const Text(
             'Leçons',
@@ -192,9 +210,7 @@ class _CourseLearningScreenState extends State<CourseLearningScreen> {
             Card(
               child: ListTile(
                 selected: selectedLesson == index,
-                leading: CircleAvatar(
-                  child: Text('${index + 1}'),
-                ),
+                leading: CircleAvatar(child: Text('${index + 1}')),
                 title: Text(course.modules[index]),
                 trailing: Icon(
                   course.completedLessons.contains(index)
@@ -224,28 +240,32 @@ class _CourseLearningScreenState extends State<CourseLearningScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Consultez les documents et vidéos associés, puis validez cette leçon pour enregistrer votre progression.',
+                    Text(
+                      widget.teacherPreview
+                          ? 'Aperçu du contenu et des ressources de cette leçon.'
+                          : 'Consultez les documents et vidéos associés, puis validez cette leçon pour enregistrer votre progression.',
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: loading
-                          ? null
-                          : () => _setLessonComplete(
-                              index,
-                              !course.completedLessons.contains(index),
-                            ),
-                      icon: Icon(
-                        course.completedLessons.contains(index)
-                            ? Icons.undo
-                            : Icons.check,
+                    if (!widget.teacherPreview) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: loading
+                            ? null
+                            : () => _setLessonComplete(
+                                index,
+                                !course.completedLessons.contains(index),
+                              ),
+                        icon: Icon(
+                          course.completedLessons.contains(index)
+                              ? Icons.undo
+                              : Icons.check,
+                        ),
+                        label: Text(
+                          course.completedLessons.contains(index)
+                              ? 'Annuler la validation'
+                              : 'Marquer comme terminée',
+                        ),
                       ),
-                      label: Text(
-                        course.completedLessons.contains(index)
-                            ? 'Annuler la validation'
-                            : 'Marquer comme terminée',
-                      ),
-                    ),
+                    ],
                   ],
                 ),
               ),

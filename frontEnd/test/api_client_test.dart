@@ -8,8 +8,7 @@ import 'package:http/http.dart' as http;
 void main() {
   test('starts the upload request before reading the file stream', () async {
     final client = _StreamingUploadClient();
-    final apiClient = ApiClient(client: client)
-      ..token = 'test-token';
+    final apiClient = ApiClient(client: client)..token = 'test-token';
     final data = StreamController<List<int>>();
     addTearDown(() async {
       await data.close();

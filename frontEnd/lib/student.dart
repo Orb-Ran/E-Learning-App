@@ -14,28 +14,43 @@ class StudentShell extends StatefulWidget {
 
 class _StudentShellState extends State<StudentShell> {
   int index = 0;
+  int catalogVersion = 0;
+  bool isLoadingCourses = true;
 
   @override
   void initState() {
     super.initState();
+    CourseCatalog.courses.clear();
     _loadCourses();
   }
 
   Future<void> _loadCourses() async {
+    var loaded = false;
     try {
       await ApiClient.instance.loadCourses();
+      loaded = true;
     } on ApiClientException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (loaded) catalogVersion++;
+          isLoadingCourses = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = const [
-      HomeScreen(),
-      CoursesScreen(),
+    final pages = [
+      HomeScreen(
+        key: ValueKey('home-$catalogVersion'),
+        isLoadingCourses: isLoadingCourses,
+      ),
+      CoursesScreen(key: ValueKey('courses-$catalogVersion')),
       ProgressScreen(),
       ProfileScreen(),
     ];
@@ -115,7 +130,9 @@ class _StudentShellState extends State<StudentShell> {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.isLoadingCourses = false});
+
+  final bool isLoadingCourses;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -134,6 +151,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final query = searchController.text.trim().toLowerCase();
+    final courses = CourseCatalog.courses.where((course) {
+      return query.isEmpty ||
+          course.title.toLowerCase().contains(query) ||
+          course.category.toLowerCase().contains(query) ||
+          course.description.toLowerCase().contains(query);
+    }).toList();
+    final emptyMessage = CourseCatalog.courses.isEmpty
+        ? 'Aucun cours n’est enregistré pour le moment.'
+        : 'Aucun cours enregistré ne correspond à votre recherche.';
+
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
@@ -248,142 +276,16 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          if (searchController.text.isEmpty) const _FeaturedCourseCard(),
-          const SizedBox(height: 14),
-          for (final course in CourseCatalog.courses.where((course) {
-            final query = searchController.text.trim().toLowerCase();
-            return query.isEmpty ||
-                course.title.toLowerCase().contains(query) ||
-                course.category.toLowerCase().contains(query) ||
-                course.description.toLowerCase().contains(query);
-          }))
-            _SimpleCourseTile(course: course),
-          if (CourseCatalog.courses.where((course) {
-            final query = searchController.text.trim().toLowerCase();
-            return query.isEmpty ||
-                course.title.toLowerCase().contains(query) ||
-                course.category.toLowerCase().contains(query) ||
-                course.description.toLowerCase().contains(query);
-          }).isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('Aucun cours ne correspond à votre recherche.'),
+          if (widget.isLoadingCourses)
+            const Center(child: CircularProgressIndicator())
+          else
+            for (final course in courses) _SimpleCourseTile(course: course),
+          if (!widget.isLoadingCourses && courses.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(emptyMessage),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _FeaturedCourseCard extends StatelessWidget {
-  const _FeaturedCourseCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => openCourseDetails(context, CourseCatalog.courses.first),
-      borderRadius: BorderRadius.circular(22),
-      child: Container(
-        height: 205,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF4F46E5), Color(0xFF3478F6)],
-          ),
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -35,
-              top: -35,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: .10),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Cours populaire',
-                        style: TextStyle(
-                          color: Color(0xFFBFDBFE),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Découvrir',
-                          style: TextStyle(
-                            color: Color(0xFF4F46E5),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  const Text(
-                    'Fondamentaux du design',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Composition · couleur · typographie',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(height: 14),
-                  const Row(
-                    children: [
-                      Expanded(
-                        child: LinearProgressIndicator(
-                          value: .48,
-                          minHeight: 6,
-                          backgroundColor: Colors.white24,
-                          color: Color(0xFF67E8F9),
-                          borderRadius: BorderRadius.all(Radius.circular(20)),
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        '48 %',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

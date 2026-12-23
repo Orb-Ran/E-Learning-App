@@ -82,38 +82,5 @@ class AppResource {
 }
 
 class CourseCatalog {
-  static final List<AppCourse> courses = [
-    const AppCourse(
-      title: 'Fondamentaux du design',
-      description: 'Découvrir les bases de la composition, de la couleur et de la typographie.',
-      category: 'Design',
-      lessons: 12,
-      icon: Icons.palette_outlined,
-      color: Color(0xFFDDD6FE),
-    ),
-    const AppCourse(
-      title: 'Développement mobile',
-      description: 'Concevoir une application mobile avec Flutter.',
-      category: 'Programmation',
-      lessons: 24,
-      icon: Icons.phone_android_rounded,
-      color: Color(0xFFBAE6FD),
-    ),
-    const AppCourse(
-      title: 'Stratégie d’entreprise',
-      description: 'Construire une stratégie claire et durable.',
-      category: 'Business',
-      lessons: 18,
-      icon: Icons.business_center_outlined,
-      color: Color(0xFFBBF7D0),
-    ),
-    const AppCourse(
-      title: 'Marketing digital',
-      description: 'Créer une stratégie digitale efficace et mesurable.',
-      category: 'Business',
-      lessons: 16,
-      icon: Icons.campaign_outlined,
-      color: Color(0xFFFFEDD5),
-    ),
-  ];
+  static final List<AppCourse> courses = [];
 }

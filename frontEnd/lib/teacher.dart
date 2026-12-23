@@ -17,27 +17,36 @@ class _TeacherShellState extends State<TeacherShell> {
   int index = 0;
   int courseCount = 0;
   int studentCount = 0;
+  double averageProgress = 0;
 
   @override
   void initState() {
     super.initState();
+    CourseCatalog.courses.clear();
     _loadTeacherData();
   }
 
   Future<void> _loadTeacherData() async {
     try {
       await ApiClient.instance.loadCourses();
+      if (mounted) setState(() {});
       final summary = await ApiClient.instance.loadTeacherSummary();
       if (!mounted) return;
       setState(() {
         courseCount = (summary['courseCount'] as num).toInt();
         studentCount = (summary['studentCount'] as num).toInt();
+        averageProgress = (summary['averageProgress'] as num? ?? 0).toDouble();
       });
     } on ApiClientException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
     }
+  }
+
+  void _handleCourseCreated() {
+    setState(() => index = 0);
+    _loadTeacherData();
   }
 
   @override
@@ -47,8 +56,9 @@ class _TeacherShellState extends State<TeacherShell> {
         onCreateCourse: () => setState(() => index = 1),
         courseCount: courseCount,
         studentCount: studentCount,
+        averageProgress: averageProgress,
       ),
-      AddCourseScreen(onCourseCreated: () => setState(() => index = 0)),
+      AddCourseScreen(onCourseCreated: _handleCourseCreated),
       TeacherProfileScreen(),
     ];
     final labels = ['Tableau', 'Mes cours', 'Profil'];
@@ -126,11 +136,13 @@ class TeacherHomeScreen extends StatelessWidget {
     required this.onCreateCourse,
     required this.courseCount,
     required this.studentCount,
+    required this.averageProgress,
   });
 
   final VoidCallback onCreateCourse;
   final int courseCount;
   final int studentCount;
+  final double averageProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +189,7 @@ class TeacherHomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Suivez vos cours, vos groupes et l’activité des étudiants.',
+            'Suivez vos cours et la progression des étudiants.',
             style: TextStyle(color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 20),
@@ -201,24 +213,13 @@ class TeacherHomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          const Row(
-            children: [
-              Expanded(
-                child: _TeacherStat(
-                  value: '12',
-                  label: 'À corriger',
-                  color: Color(0xFFFFEDD5),
-                ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: _TeacherStat(
-                  value: '82 %',
-                  label: 'Assiduité',
-                  color: Color(0xFFE0F2FE),
-                ),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _TeacherStat(
+              value: '${averageProgress.round()} %',
+              label: 'Progression moyenne des cours',
+              color: const Color(0xFFE0F2FE),
+            ),
           ),
           const SizedBox(height: 24),
           const Text(
@@ -231,6 +232,11 @@ class TeacherHomeScreen extends StatelessWidget {
               course: course,
               students: '${course.enrollmentCount} étudiants',
               progress: course.averageProgress / 100,
+            ),
+          if (CourseCatalog.courses.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Aucun cours publié pour le moment.'),
             ),
           const SizedBox(height: 10),
           FilledButton.icon(
@@ -583,7 +589,7 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            '${CourseCatalog.courses.length} cours au catalogue',
+            '${CourseCatalog.courses.length} cours publiés',
             style: const TextStyle(color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 14),
@@ -592,6 +598,11 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
               course: course,
               students: '${course.enrollmentCount} étudiants',
               progress: course.averageProgress / 100,
+            ),
+          if (CourseCatalog.courses.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('Vous n’avez pas encore publié de cours.'),
             ),
           const SizedBox(height: 12),
           FilledButton.icon(
@@ -610,11 +621,6 @@ class TeacherGroupsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const groups = [
-      ('Design numérique · Groupe A', '42 étudiants', 'Lun. et mer. · 10:00'),
-      ('Marketing digital · Groupe B', '38 étudiants', 'Mar. et jeu. · 14:00'),
-      ('Initiation Flutter · Groupe C', '26 étudiants', 'Ven. · 09:00'),
-    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Mes groupes')),
       body: ListView(
@@ -625,34 +631,10 @@ class TeacherGroupsScreen extends StatelessWidget {
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
-          for (final group in groups)
-            Card(
-              color: Colors.white,
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFEEF2FF),
-                  child: Icon(Icons.groups_outlined),
-                ),
-                title: Text(group.$1),
-                subtitle: Text('${group.$2} · ${group.$3}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(group.$1),
-                    content: Text(
-                      '${group.$2} inscrits. Séances : ${group.$3}.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Fermer'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          const Text(
+            'La gestion des groupes n’est pas encore disponible.',
+            style: TextStyle(color: Color(0xFF64748B)),
+          ),
         ],
       ),
     );
@@ -664,11 +646,11 @@ class TeacherReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const reportItems = [
-      ('Fondamentaux du design', .76),
-      ('Marketing digital', .61),
-      ('Développement mobile', .43),
-    ];
+    final courses = CourseCatalog.courses;
+    final enrollmentCount = courses.fold<int>(
+      0,
+      (total, course) => total + course.enrollmentCount,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Rapports et statistiques')),
       body: ListView(
@@ -679,20 +661,20 @@ class TeacherReportsScreen extends StatelessWidget {
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
-          const Row(
+          Row(
             children: [
               Expanded(
                 child: _TeacherStat(
-                  value: '148',
-                  label: 'Étudiants inscrits',
+                  value: '${courses.length}',
+                  label: 'Cours publiés',
                   color: Color(0xFFDCFCE7),
                 ),
               ),
               SizedBox(width: 12),
               Expanded(
                 child: _TeacherStat(
-                  value: '82 %',
-                  label: 'Assiduité moyenne',
+                  value: '$enrollmentCount',
+                  label: 'Inscriptions aux cours',
                   color: Color(0xFFE0F2FE),
                 ),
               ),
@@ -704,20 +686,30 @@ class TeacherReportsScreen extends StatelessWidget {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          for (final report in reportItems)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(report.$1),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(value: report.$2),
-                  const SizedBox(height: 4),
-                  Text('${(report.$2 * 100).round()} % terminé'),
-                ],
+          if (courses.isEmpty)
+            const Text('Aucune donnée de cours à afficher.')
+          else
+            for (final course in courses)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(course.title),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: (course.averageProgress / 100)
+                          .clamp(0.0, 1.0)
+                          .toDouble(),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${course.averageProgress.round()} % terminé · '
+                      '${course.enrollmentCount} inscription(s)',
+                    ),
+                  ],
+                ),
               ),
-            ),
         ],
       ),
     );

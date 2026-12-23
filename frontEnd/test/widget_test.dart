@@ -7,9 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:e_learning/api_client.dart';
 import 'package:e_learning/main.dart';
 
+final _requestPaths = <String>[];
+
 void main() {
   setUp(() {
+    CourseCatalog.courses.clear();
+    _requestPaths.clear();
     final client = MockClient((request) async {
+      _requestPaths.add('${request.method} ${request.url.path}');
       final body = request.body.isEmpty
           ? <String, dynamic>{}
           : jsonDecode(request.body) as Map<String, dynamic>;
@@ -47,7 +52,11 @@ void main() {
       }
       if (request.url.path == '/api/teacher/summary') {
         return _jsonResponse({
-          'summary': {'courseCount': 1, 'studentCount': 3},
+          'summary': {
+            'courseCount': 5,
+            'studentCount': 3,
+            'averageProgress': 37,
+          },
         });
       }
       if (request.url.path.endsWith('/enroll')) {
@@ -93,10 +102,46 @@ void main() {
   testWidgets('Teacher shell uses its own dashboard', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ELearningApp());
+    ApiClient.instance
+      ..token = 'widget-test-token'
+      ..currentUser = const AppUser(
+        id: 7,
+        name: 'Professeur',
+        email: 'teacher@example.com',
+        phone: '+33123456789',
+        role: 'teacher',
+      );
     await tester.pumpWidget(const MaterialApp(home: TeacherShell()));
+    await tester.pumpAndSettle();
     expect(find.text('Votre tableau de bord'), findsOneWidget);
     expect(find.text('Cours récents'), findsOneWidget);
+    expect(find.text('37 %'), findsOneWidget);
+  });
+
+  testWidgets('Student catalog refreshes from the API after loading', (
+    WidgetTester tester,
+  ) async {
+    ApiClient.instance
+      ..token = 'widget-test-token'
+      ..currentUser = const AppUser(
+        id: 7,
+        name: 'Marie Dupont',
+        email: 'marie@example.com',
+        phone: '+33123456789',
+        role: 'student',
+      );
+    await tester.pumpWidget(
+      AppLocaleScope(
+        locale: 'fr',
+        setLocale: (_) {},
+        child: const MaterialApp(home: StudentShell()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cours API personnalisé'), findsOneWidget);
+    expect(find.text('Cours populaire'), findsNothing);
+    expect(find.text('48 %'), findsNothing);
   });
 
   testWidgets('Student can search courses and open course details', (
@@ -171,6 +216,65 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets('Teacher can preview an owned course without enrolling', (
+    WidgetTester tester,
+  ) async {
+    ApiClient.instance
+      ..token = 'widget-test-token'
+      ..currentUser = const AppUser(
+        id: 7,
+        name: 'Professeur',
+        email: 'teacher@example.com',
+        phone: '+33123456789',
+        role: 'teacher',
+      );
+    const course = AppCourse(
+      id: 42,
+      title: 'Cours du professeur',
+      description: 'Description du cours.',
+      category: 'Design',
+      lessons: 1,
+      modules: ['Introduction'],
+      icon: Icons.palette_outlined,
+      color: Color(0xFFDDD6FE),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: CourseDetailsScreen(course: course)),
+    );
+    await tester.tap(find.text('Aperçu du cours'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Introduction'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aperçu enseignant'), findsOneWidget);
+    expect(find.text('Marquer comme terminée'), findsNothing);
+    expect(_requestPaths.where((path) => path.endsWith('/enroll')), isEmpty);
+  });
+
+  testWidgets('Teacher reports show API course statistics, not demo values', (
+    WidgetTester tester,
+  ) async {
+    await ApiClient.instance.loadCourses();
+    await tester.pumpWidget(const MaterialApp(home: TeacherReportsScreen()));
+
+    expect(find.text('Cours API personnalisé'), findsOneWidget);
+    expect(find.text('37 % terminé · 5 inscription(s)'), findsOneWidget);
+    expect(find.text('82 %'), findsNothing);
+    expect(find.text('148'), findsNothing);
+  });
+
+  testWidgets('Teacher groups do not display fabricated group data', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: TeacherGroupsScreen()));
+
+    expect(
+      find.text('La gestion des groupes n’est pas encore disponible.'),
+      findsOneWidget,
+    );
+    expect(find.text('Groupe A'), findsNothing);
+  });
 }
 
 const _courses = [
@@ -210,6 +314,22 @@ const _courses = [
     'modules': <String>[],
     'resources': <dynamic>[],
     'teacherId': 1,
+    'enrolled': false,
+  },
+  {
+    'id': 5,
+    'title': 'Cours API personnalisé',
+    'description': 'Cours chargé depuis le serveur.',
+    'category': 'Design',
+    'lessons': 2,
+    'modules': <String>['Introduction', 'Conclusion'],
+    'resources': <dynamic>[],
+    'teacherId': 7,
+    'teacherName': 'Professeur API',
+    'completedLessons': <int>[],
+    'progress': 0,
+    'enrollmentCount': 5,
+    'averageProgress': 37,
     'enrolled': false,
   },
   {
